@@ -33,7 +33,8 @@ func (DiscardReporter) Warn(string, ...any) {}
 //
 // .git 不拷是显然的;.co 不拷是因为它是 CLI 的输入而不是产物 ——
 // 生成出来的服务不是模板,带着一份 manifest 只会让人误以为能对它再跑一次 co new。
-var skipFromTemplate = []string{".git", ".co"}
+// .air is a local development tool cache and can contain transient logs/binaries.
+var skipFromTemplate = []string{".git", ".co", ".air"}
 
 // Apply 执行一份 Plan。
 //
