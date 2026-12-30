@@ -69,6 +69,16 @@ ln -s "$(go env GOPATH)/bin/go-connect-template-cli" "$(go env GOPATH)/bin/co"
 go build -ldflags "-X github.com/lens077/go-connect-template-cli/internal/cli.Version=v1.2.3" .
 ```
 
+### 生成项目的本地热重载
+
+新版模板提供 `make air`（独立仓库根目录，或 monorepo 的生成服务目录）。
+Air 配置由模板仓库统一提供，CLI 不内嵌或重复维护；旧模板 ref 不受影响。
+先按 `co new` 的提示完成生成与本地依赖准备，再运行 `make air`；`make dev` 保持不变。
+如果生成时提示 buf、protoc 插件、sqlc 或 Go module 整理缺失/失败，该目录只是已生成骨架，
+不要把它当作可启动服务。尤其 `internal/conf` 必须用模板对应的 proto 生成工具重新生成，
+否则更换 module 后旧 descriptor 可能在启动时失败。
+`--no-resource` 的空 API / SQL 目录不需要生成资源；配置 proto 仍然必须生成。
+
 ## 命令
 
 | 命令 | 作用 |
