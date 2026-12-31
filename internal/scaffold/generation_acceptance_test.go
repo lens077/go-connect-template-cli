@@ -14,6 +14,45 @@ import (
 	"golang.org/x/mod/semver"
 )
 
+// TestGeneratedGoVersionContract checks the standalone module directive and both
+// Docker build layouts without fetching generator tools or published modules.
+func TestGeneratedGoVersionContract(t *testing.T) {
+	src, manifest := templateSource(t)
+	templateGoMod, err := os.ReadFile(filepath.Join(src.Root, "go.mod"))
+	require.NoError(t, err)
+	templateMod, err := modfile.Parse("go.mod", templateGoMod, nil)
+	require.NoError(t, err)
+	require.NotNil(t, templateMod.Go)
+	version := templateMod.Go.Version
+
+	for _, layout := range []string{"standalone", "monorepo"} {
+		t.Run(layout, func(t *testing.T) {
+			plan, err := NewPlan(src, manifest, Options{
+				Name: "cart", Module: "github.com/acme/cart", Dest: t.TempDir(),
+				Layout: layout, Features: []string{"postgres", "config-file"}, NoResource: true,
+			})
+			require.NoError(t, err)
+			plan.Hooks = nil
+			require.NoError(t, Apply(context.Background(), plan, nil))
+			root := filepath.Join(plan.Dest, plan.ServiceDir)
+			if layout == "standalone" {
+				raw, err := os.ReadFile(filepath.Join(root, "go.mod"))
+				require.NoError(t, err)
+				parsed, err := modfile.Parse("go.mod", raw, nil)
+				require.NoError(t, err)
+				require.NotNil(t, parsed.Go)
+				assert.Equal(t, version, parsed.Go.Version)
+			}
+			dockerfile, err := os.ReadFile(filepath.Join(root, "Dockerfile"))
+			require.NoError(t, err)
+			makefile, err := os.ReadFile(filepath.Join(root, "Makefile"))
+			require.NoError(t, err)
+			assert.Contains(t, string(dockerfile), "golang:"+version+"-")
+			assert.Contains(t, string(makefile), "golang:"+version+"-")
+		})
+	}
+}
+
 func TestGeneratedServiceUsesPublishedSharedKit(t *testing.T) {
 	requireTools(t, "go")
 

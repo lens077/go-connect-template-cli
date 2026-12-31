@@ -11,7 +11,7 @@ import (
 
 const sampleGoMod = `module github.com/lens077/go-connect-template
 
-go 1.26.1
+go 1.27.5
 
 require (
 	github.com/jackc/pgx/v5 v5.7.6
@@ -42,6 +42,7 @@ func TestRewriteGoMod(t *testing.T) {
 		s := string(got)
 
 		assert.Contains(t, s, "module github.com/acme/shop")
+		assert.Contains(t, s, "go 1.27.5")
 		assert.NotContains(t, s, "go-redis")
 		assert.Contains(t, s, "github.com/jackc/pgx/v5")
 		assert.Contains(t, s, "go.uber.org/fx")
