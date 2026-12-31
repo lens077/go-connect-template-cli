@@ -132,7 +132,7 @@ adapter 文件、本地 compose 和 Go 依赖；`--search meilisearch` 反向删
 - `--no-resource` 只出骨架,不生成资源代码
 - `--template-dir <path>` 用本地模板目录,完全跳过 clone —— 开发模板本身时用它
 - `--template-ref <branch|tag>` 钉住模板版本
-- `--no-cache` 忽略本地缓存重新 clone
+- `--no-cache` 忽略本地缓存重新 clone。升级 CLI 不会自动刷新已有模板缓存；需要最新模板时，首次生成加这个选项
 
 ### `co resource add`
 

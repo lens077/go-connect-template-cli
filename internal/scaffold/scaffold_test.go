@@ -147,7 +147,13 @@ func TestPlanMatrix(t *testing.T) {
 				// 0001 空了出来,新资源就该占它,而不是跳到 0002 留个洞
 				wantSeq := "00001"
 				if opts.KeepExample {
-					wantSeq = "00002" // 模板自带的 00001_products.sql 留着
+					var preserved []string
+					for _, path := range m.Example.Files {
+						if filepath.Dir(path) == filepath.Join("internal", "data", "migrations") {
+							preserved = append(preserved, filepath.Base(path))
+						}
+					}
+					wantSeq = resource.NextSchemaSeqFrom(preserved)
 				}
 				assert.Equal(t, wantSeq, p.Resource.SchemaSeq)
 				assert.Contains(t, resource.Targets(*p.Resource),

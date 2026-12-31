@@ -330,6 +330,12 @@ func (p *Plan) relocateProto(serviceRoot string, rep Reporter) error {
 // 用户已经拿到骨架了,缺 buf/sqlc 是可以事后补的,把已生成的目录判为失败没有意义。
 func (p *Plan) runHooks(ctx context.Context, root string, rep Reporter) {
 	for _, h := range p.Hooks {
+		// 纯骨架没有 SQL 输入；等 co resource add 创建查询后再生成。
+		if h.Name == "sqlc" && h.When == "postgres" && p.Opts.NoResource && !p.Opts.KeepExample {
+			if _, err := os.Stat(filepath.Join(root, "internal", "data", "queries")); os.IsNotExist(err) {
+				continue
+			}
+		}
 		if _, err := exec.LookPath(h.Cmd[0]); err != nil {
 			rep.Warn("%s not found in PATH; skipping `%s` (run it yourself later)",
 				h.Cmd[0], strings.Join(h.Cmd, " "))

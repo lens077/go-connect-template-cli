@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -111,18 +110,10 @@ func TestGeneratedServiceUsesPublishedSharedKit(t *testing.T) {
 		assert.NotContains(t, string(contents), "\nauth:", "未启用 casdoor 时 %s 不应保留 auth 配置", rel)
 	}
 
-	// 验收目标是「已发布」的 kit:本地 replace(CO_USE_LOCAL_MODULES)代替不了
-	// 代理上的真实拉取。kit 发新版本时 tag push 之前代理上没有可验证的对象,
-	// 跳过并说明;push 后 go list 能看到该版本,验收自动恢复执行。
-	listCmd := exec.Command("go", "list", "-m", "-versions", kitModule)
-	listCmd.Dir = root
-	listOut, listErr := listCmd.Output()
-	if listErr != nil || !strings.Contains(" "+string(listOut)+" ", " "+kitVersion+" ") {
-		t.Skipf("go-connect-kit %s 尚未发布到模块代理(push tag 后此验收自动生效);go list: %s (%v)",
-			kitVersion, strings.TrimSpace(string(listOut)), listErr)
-	}
-
+	// 验收生成物的确切版本；查询整个版本列表会因末尾换行误跳过最新 tag。
+	// 未发布的版本应使验收失败，不能用本地替换或跳过断言来放行。
 	for _, command := range [][]string{
+		{"go", "mod", "download", kitModule + "@" + kitVersion},
 		{"go", "build", "./..."},
 		{"go", "test", "-count=1", "./..."},
 	} {
