@@ -104,7 +104,7 @@ func Fetch(ctx context.Context, opts FetchOptions) (Source, error) {
 // localHead 读出目录所属 git 仓库的 HEAD commit,以及工作树是否有未提交改动。
 // 不是 git 仓库就返回空 —— 没有 commit 只是少了 base,不是错误。
 func localHead(dir string) (commit string, dirty bool) {
-	repo, err := git.PlainOpenWithOptions(dir, &git.PlainOpenOptions{DetectDotGit: true})
+	repo, err := git.PlainOpenWithOptions(dir, &git.PlainOpenOptions{DetectDotGit: true, EnableDotGitCommonDir: true})
 	if err != nil {
 		return "", false
 	}
@@ -147,7 +147,7 @@ func FetchAt(ctx context.Context, opts FetchOptions, rev string) (Source, error)
 		if err != nil {
 			return Source{}, err
 		}
-		repo, err = git.PlainOpenWithOptions(root, &git.PlainOpenOptions{DetectDotGit: true})
+		repo, err = git.PlainOpenWithOptions(root, &git.PlainOpenOptions{DetectDotGit: true, EnableDotGitCommonDir: true})
 		if err != nil {
 			return Source{}, fmt.Errorf("%s is not a git repository, cannot fetch base revision %s: %w", root, rev, err)
 		}
