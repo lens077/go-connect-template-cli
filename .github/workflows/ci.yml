@@ -32,12 +32,15 @@ jobs:
           repository: lens077/go-connect-template
           path: go-connect-template
 
-      # 生成物继承模板的 go directive，比 CLI 自身的高；工具链按模板装，
-      # 否则生成物 go mod tidy 会因 GOTOOLCHAIN=local 拒绝。
+      # CLI 与生成物都需要满足各自 go directive；独立 PR 先合并任一仓时
+      # 仍按两份声明中较高的版本安装，避免 GOTOOLCHAIN=local 拒绝。
+      - name: Resolve Go version
+        id: go
+        run: echo "version=$(awk '$1 == "go" {print $2}' go.mod go-connect-template/go.mod | sort -V | tail -n 1)" >> "$GITHUB_OUTPUT"
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go-connect-template/go.mod
+          go-version: ${{ steps.go.outputs.version }}
           cache: true
 
       # protoc 插件版本跟模板 go.mod 走，避免与生成物依赖漂移。
