@@ -25,13 +25,13 @@ var groupFlags = []struct {
 	group string
 	help  string
 }{
-	{"database", "database", "数据库"},
-	{"cache", "cache", "缓存"},
-	{"search", "search", "检索"},
-	{"iam", "iam", "身份认证"},
-	{"store", "store", "对象存储"},
-	{"discovery", "discovery", "服务注册与发现"},
-	{"config-source", "config-source", "配置数据源(可逗号分隔多个)"},
+	{"database", "database", "数据库（当前官方模板: postgres，必选一个）"},
+	{"cache", "cache", "缓存（当前: redis）"},
+	{"search", "search", "检索（当前: elasticsearch | meilisearch，二选一）"},
+	{"iam", "iam", "身份认证（当前: casdoor）"},
+	{"store", "store", "对象存储（当前: minio）"},
+	{"discovery", "discovery", "服务注册与发现（当前: consul）"},
+	{"config-source", "config-source", "配置数据源（当前: config-file,config-configcenter，可逗号分隔多选）"},
 }
 
 type newOptions struct {
@@ -104,14 +104,16 @@ func newNewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "new <name>",
 		Short: "生成一个新服务",
-		Long: `从模板生成一个新服务,并按服务名生成一套资源代码(proto + SQL + biz/data/service)。
-
-未指定的选项会弹交互表单;--yes 用默认值跳过交互。
-先跑一次 --dry-run 可以看清将要发生的每一步删除与生成。`,
+		Long: `必需 <name> 为小写 snake_case（如 order_item，不能是 Go 关键字）；--module 在 --yes 或非 TTY 下必填。
+默认 standalone，输出 ./<name>；monorepo 的 --dir 是仓库根，默认当前目录。
+未指定 feature 时使用模板 manifest 默认值；分组取值以所选模板为准，数据库不可选 none。
+--dry-run 预览裁剪和生成清单，不写目标目录；远端模板仍可能下载并写缓存，--template-dir 指向本地模板可避免 clone。
+真正执行要求目标服务目录不存在或为空，不可把重复执行当成幂等；已有服务用 upgrade。生成工具缺失或 hook 失败可能只告警，不代表服务已能编译。`,
 		Args: cobra.ExactArgs(1),
-		Example: `  co new cart --module github.com/acme/shop --yes
-  co new cart --layout monorepo --dir ~/src/ecommerce --module github.com/acme/ecommerce/backend
-  co new cart --cache none --search none --dry-run`,
+		Example: `  co new cart --module github.com/acme/cart --yes --dry-run
+  co new cart --module github.com/acme/cart --yes
+  co new cart --layout monorepo --dir ./shop --module github.com/acme/shop/backend --yes --dry-run
+  co new cart --module github.com/acme/cart --yes --cache none --search none --dry-run`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runNew(cmd, args[0], o)
 		},
@@ -119,20 +121,24 @@ func newNewCmd() *cobra.Command {
 
 	o.tmpl.register(cmd)
 	f := cmd.Flags()
-	f.StringVarP(&o.module, "module", "m", "", "目标 module 路径")
+	f.StringVarP(&o.module, "module", "m", "", "目标 Go module 路径（非交互或 --yes 必填）")
 	f.StringVarP(&o.dir, "dir", "d", "", "输出目录,默认 ./<name>(monorepo 默认当前目录)")
-	f.StringVarP(&o.layout, "layout", "l", "", "目录布局:standalone | monorepo")
-	f.StringSliceVar(&o.features, "feature", nil, "直接按名字启用 feature,可重复")
+	f.StringVarP(&o.layout, "layout", "l", "", "目录布局: standalone | monorepo（非交互默认 standalone）")
+	f.StringSliceVar(&o.features, "feature", nil, "按模板 manifest 名字启用 feature，可重复；与分组约束共同校验")
 	f.BoolVar(&o.keepExample, "keep-example", false, "保留模板自带的示例资源")
 	f.BoolVar(&o.noResource, "no-resource", false, "只出骨架,不生成资源代码")
-	f.BoolVar(&o.dryRun, "dry-run", false, "只打印将要执行的操作,不落盘")
-	f.BoolVarP(&o.yes, "yes", "y", false, "不交互,未指定项一律用默认值")
+	f.BoolVar(&o.dryRun, "dry-run", false, "预览，不写目标目录（远端模板仍可能写缓存）")
+	f.BoolVarP(&o.yes, "yes", "y", false, "不交互（--module 仍必填），其余未指定选项用默认值")
 	o.render.register(cmd)
 
 	// 分组 flag 的值不绑到结构体上,统一由 collectPresets 从 cmd.Flags() 读:
 	// 它要区分「传了 none」和「没传」,而这个区别只有 Flags().Changed() 知道
 	for _, g := range groupFlags {
-		f.String(g.flag, "", g.help+",none 表示不启用")
+		help := g.help + "；省略用模板默认值"
+		if g.group != "database" {
+			help += "，none 表示不启用"
+		}
+		f.String(g.flag, "", help)
 	}
 
 	return cmd

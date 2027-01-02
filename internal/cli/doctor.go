@@ -16,10 +16,11 @@ func newDoctorCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "检查生成后要用到的外部工具",
-		Long: `检查 PATH 上有没有模板 manifest 声明的工具。
-
-co new 本身只要有 git 就能跑完;这些工具是生成之后跑 make api / make sqlc
-要用的。缺了不会让 co new 失败,只是那几步得等你装完再手动补。`,
+		Long: `非交互；检查所选模板 manifest 中工具的 PATH 位置并给出安装提示，不安装工具、不生成服务。
+远端模板仍可能下载并写缓存；指定 --template-dir 复用本地模板。必需工具缺失返回非零，可选工具缺失只告警。
+co new 的生成 hook 缺失或失败可能仍返回成功；请根据提示补齐并实际构建。`,
+		Example: `  co doctor
+  co doctor --template-dir ./go-connect-template`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p := ui.New()

@@ -16,13 +16,10 @@ func newProtoCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "proto <command>",
 		Short: "手写 proto 的辅助命令",
-		Long: `proto 相关的零散操作。
-
-需要 proto + SQL + biz/data/service 一整套 CRUD 时用 co resource add。
-已经手写好 proto 时:
-  co proto gen     按 rpc 生成 service/biz/data 三层示例并接到 fx 锚点
-  co proto server  只生成 handler 骨架(每个方法 Unimplemented)
-  co proto add     按约定布局新建一个 .proto`,
+		Long:  `完整 CRUD（含 SQL）使用 co resource add；本组处理手写 proto。各子命令非交互。`,
+		Example: `  co proto add api/order/v1/order.proto
+  co proto gen api/order/v1/order.proto -t . --dry-run
+  co proto server api/order/v1/order.proto --stdout`,
 	}
 	cmd.AddCommand(newProtoAddCmd(), newProtoGenCmd(), newProtoServerCmd())
 	return cmd
@@ -34,9 +31,9 @@ func newProtoAddCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "add <path>",
 		Short: "新建一个带 CRUD 骨架的 proto",
-		Long: `按 <dir>/<name>/<version>/<name>.proto 的布局新建一个 proto 文件。
-
-package 与 go_package 由路径和最近的 go.mod 推出,不需要手填。`,
+		Long: `必需 <path> 遵循 <dir>/<name>/<version>/<name>.proto，package 和 go_package 由路径及最近的 go.mod 推出。
+非交互；创建目录及文件，同名文件默认拒绝覆盖，--force 会覆盖。没有 --dry-run。
+成功后运行 buf generate 或 make api，再按需 co proto gen。`,
 		Args:    cobra.ExactArgs(1),
 		Example: `  co proto add api/order/v1/order.proto`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -79,20 +76,9 @@ func newProtoGenCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "gen <path>",
 		Short: "按 proto 的 rpc 生成 service/biz/data 三层示例",
-		Long: `解析 proto 里的 service 与 message,在目标服务目录写出三层示例代码:
-
-  internal/service/<name>.go  Connect handler,把 proto 译成 biz 再调 UseCase
-  internal/biz/<name>.go      领域结构体、Repo 接口、UseCase
-  internal/data/<name>.go     Repo 占位实现(返回 not implemented,留给 sqlc)
-
-形状对齐 ecommerce/backend/services/cart:service 只做翻译,biz 不认 protobuf,
-data 接 *Data 与 logger。流式 rpc 只在 service 层生成 Unimplemented,不进 biz/data。
-
-默认把 NewXxx 插进各 fx.Module 的 +co:anchor(与 co new 产物一致)。
-目标目录没有锚点时跳过接线并警告,三个文件照样写。
-
-要求 proto 的生成物已经存在(先跑 buf generate / make api),否则
-service 层两个 import 指向不存在的包。`,
+		Long: `必需 <path> 指向已有 proto；--target/-t 指向含 internal/ 的服务目录，默认当前目录。若多个 service，必须按名称使用 --service。
+生成 service/biz/data 三层示例（流式 rpc 只生成 Unimplemented handler，data 是占位）；需先 buf generate / make api 生成 proto 依赖。
+非交互；--dry-run 列出文件和接线，不写入。真正执行默认拒绝同名文件，--force 会覆盖；默认尝试插入 fx 锚点，缺锚点则告警并需手工补齐。--no-wire 不接线。`,
 		Args: cobra.ExactArgs(1),
 		Example: `  co proto gen api/merchant/v1/merchant.proto -t services/merchant/
   co proto gen api/cart/v1/cart.proto -t . --dry-run
@@ -224,14 +210,9 @@ func newProtoServerCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "server <path>",
 		Short: "按 proto 里的 service 生成 handler 骨架",
-		Long: `解析 proto 里的 service,生成一份实现了 ConnectRPC Handler 接口的骨架,
-每个方法返回 Unimplemented。一元/客户端流/服务端流/双向流四种签名都会正确生成。
-
-生成的结构体不带任何依赖 —— proto 里没有信息能保证某个 biz.XxxUseCase 存在。
-需要连好 biz/data 的完整一套时用 co resource add。
-
-要求 proto 的生成物已经存在(先跑 buf generate),否则生成的文件里
-两个 import 都指向不存在的包。`,
+		Long: `必需 <path> 指向已有 proto；若多个 service，使用 --service 指定名称。生成无依赖的 ConnectRPC Handler 骨架，各方法返回 Unimplemented。
+默认输出到 internal/service，Go 包名取目标目录名；--stdout 只输出生成代码，不写文件。非交互；直接写入默认拒绝同名文件，--force 会覆盖。
+编译前须有 buf generate 产物；完整 CRUD 使用 co resource add。`,
 		Args: cobra.ExactArgs(1),
 		Example: `  co proto server api/order/v1/order.proto
   co proto server api/order/v1/order.proto --service OrderAdminService

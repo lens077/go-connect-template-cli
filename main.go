@@ -1,4 +1,3 @@
-// Command co 是 go-connect-template 的脚手架工具。
 package main
 
 import (
