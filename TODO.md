@@ -257,3 +257,12 @@ gofmt ✓   go build ✓   go vet ✓   go test ./... ✓(完整,非 -short)
 - [x] origin 记录了模板来源时，base 从该来源获取；本地来源缺失直接报错，不从当前模板仓库静默替代
 - [x] 回滚失败时保留 `.co-upgrade-*/old` 备份并返回路径；成功回滚后才清理暂存目录
 - [ ] 存量 10 个服务的精确 base 不存在(旧正则 CLI 生成),`v0.1.0` 是最早的 manifest 期快照。近似 base 的代价:模板在 v0.1.0 之前就改过、而服务没跟上的行,会被当成「用户改的」保留——需要人对着 `--diff` 决定。这是数据问题,不是工具问题
+
+
+### 2027-01-02 命令帮助与 Agent 调用契约
+
+- [x] 所有实际 Cobra 子命令（含内置 help/completion）共享首行用途、真实 Usage / Flags / Examples、操作边界与包文档入口，接入 Go 风格 `-help`；保留 stdout/0 的显式帮助契约，不改领域执行逻辑。README “命令帮助设计契约”和 `go doc` 提供可维护的统一入口。
+- [x] `internal/cli/help_test.go` 覆盖每个可见命令的四种帮助别名、真实选项值中的 `-help`、`--` 终止符与无模板/文件副作用。Go 1.27.5 实际前后 CLI 在 17 个命令路径 × 4 种别名上验证：原 `-help` 17/17 失败，新 68/68 成功（同一路径输出逐字节一致，标准错误为空，隔离目录及 HOME 不变）。
+- [x] 已使用最新正式模板源码 c3aef7748c40a6a2aa2cf7d28d481534cef39138 的只读导出，合成验证 standalone/monorepo 预览可重复、缺模块/非法数据库拒绝、重复 new/新建 proto 拒绝覆盖、resource add/ proto gen 预览、proto server 标准输出、upgrade 只读以及 doctor 真实缺工具返回非零。没有替换用户安装的 co。
+- [x] 本机 Go 1.27.5 的 `go vet ./...` 和最终 `go test ./...` 全绿（含 scaffold 生成矩阵 36.207s）。本机原 PATH 缺 buf/sqlc 导致候选及未改动 main 都复现旧 descriptor panic；从已有缓存只读构建 CI 固定的 buf 1.76.0 / sqlc 1.32.0 到本次临时目录并使用既有 protoc-gen-go 1.36.12、protoc-gen-connect-go 2.0.2 后完整复验成功，未绕过门禁或修改全局安装。
+- [ ] 额外发现（不属于帮助功能）：`new --no-resource` 裁剪后的生成物可能不存在 `api/`，紧接 `resource add --dry-run` 返回 `cannot locate api/`，应修正首次资源导入的目标识别逻辑并补实际回归。普通有资源服务的 add 预览两次成功且文件未变。

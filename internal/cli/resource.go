@@ -12,7 +12,7 @@ import (
 func newResourceCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "resource <command>",
-		Short:   "在已有服务里增删资源",
+		Short:   "在已有服务里新增资源",
 		Aliases: []string{"res"},
 	}
 	cmd.AddCommand(newResourceAddCmd())
@@ -31,17 +31,13 @@ func newResourceAddCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "add <name>",
 		Short: "生成一套资源(proto + SQL + biz/data/service)",
-		Long: `在已有服务里生成一套资源代码,并把 provider 插进各 fx.Module。
-
-服务启用了哪些 feature 由 co 自动判断(看 manifest 声明的文件还在不在),
-判断不准时用 --feature 覆盖。
-
-生成完还需要跑 buf 才能编译:
-  make api && make conf   (monorepo)
-  buf generate            (独立仓库)`,
+		Long: `必需 <name> 为小写 snake_case，不能是 Go 关键字；--dir 默认为当前服务目录。
+依赖已有服务结构与模板 manifest，自动反推 feature，可用 --feature 覆盖。非交互。
+--dry-run 不写服务目录；远端模板仍可能下载并写缓存。写入会生成 proto、SQL、三层代码与接线；同名文件默认拒绝覆盖，--force 有覆盖风险。
+随后运行 make api && make conf（monorepo）或 buf generate（独立仓库）、按需生成 SQL，再 go build ./...。`,
 		Args: cobra.ExactArgs(1),
-		Example: `  co resource add order
-  co resource add order --dir backend/services/shop --dry-run`,
+		Example: `  co resource add order --dir backend/services/cart --dry-run
+  co resource add order --dir backend/services/cart`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p := ui.New()
 
@@ -78,7 +74,7 @@ func newResourceAddCmd() *cobra.Command {
 	f.StringVarP(&dir, "dir", "d", ".", "服务目录")
 	f.StringSliceVar(&features, "feature", nil, "覆盖自动探测到的 feature,可重复")
 	f.BoolVar(&force, "force", false, "覆盖已存在的同名文件")
-	f.BoolVar(&dryRun, "dry-run", false, "只打印将要执行的操作,不落盘")
+	f.BoolVar(&dryRun, "dry-run", false, "预览，不写服务目录（远端模板仍可能写缓存）")
 
 	return cmd
 }

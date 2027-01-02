@@ -79,6 +79,15 @@ Air 配置由模板仓库统一提供，CLI 不内嵌或重复维护；旧模板
 否则更换 module 后旧 descriptor 可能在启动时失败。
 `--no-resource` 的空 API / SQL 目录不需要生成资源；配置 proto 仍然必须生成。
 
+## 命令帮助设计契约
+
+参考 Go 官方 [Issue #63659](https://github.com/golang/go/issues/63659) 已接受的工具帮助提案。这里采用其帮助结构，而非声称第三方 CLI 被 Go 1.28 强制约束。
+
+- 首行 `co <command>: 用途`，随后是由 Cobra 生成的 `Usage`、可运行的 `Examples`、当前真实 Flags/默认值及必要的 `Notes`；根命令和分组直接展示真实子命令。缺省值如果取决于模板或工作目录，应说明条件而不是伪造静态默认。
+- 统一 `-h`、`-help`、`--help` 与 `co help [command]`（含嵌套命令），沿用已有显式帮助 stdout/0，错误 stderr/非零，不照搬 Go 自身的 stderr 约定。不访问模板、不联网、不修改目标；`--` 后的位置参数与 flag 的字面值不得被改写。
+- Agents 和用户拿到帮助就应知道必需参数、合法值、如何预览和执行、是否会写入、重复运行限制、所需外部工具与如何验证结果。仅在实际实现时说明 `--dry-run`、`--stdout`、`--yes` 等能力，尤其区分目标目录未改动与远端模板缓存更新；禁止用退出 0 代替生成物可编译。
+- **参数事实源**为 `internal/cli/` 的 Cobra 命令树、flag 注册及现有实现，帮助直接从它渲染；**完整包文档**由根目录 [`doc.go`](doc.go) 提供，在已检出的模块根执行 `go doc github.com/lens077/go-connect-template-cli`，线上为 [pkg.go.dev](https://pkg.go.dev/github.com/lens077/go-connect-template-cli)。本 README 是设计约定和典型工作流，不维护另一份全量 flag 表。改变帮助时验证所有现有命令（含内置 completion/help），以及真实可复制的预览/拒绝覆盖场景。
+
 ## 命令
 
 | 命令 | 作用 |
@@ -102,13 +111,13 @@ co new cart
 co new cart --module github.com/acme/shop --yes
 
 # 先看清楚会发生什么,再真跑
-co new cart --cache none --search none --dry-run
+co new cart --module github.com/acme/cart --yes --cache none --search none --dry-run
 
 # monorepo:服务落在 backend/services/cart,proto 抽到 backend/api/cart
-co new cart --layout monorepo --dir ~/src/ecommerce --module github.com/acme/ecommerce/backend
+co new cart --layout monorepo --dir ~/src/ecommerce --module github.com/acme/ecommerce/backend --yes
 ```
 
-可选能力按组暴露成 flag,每组都可以传 `none`:
+可选能力按组暴露成 flag，可选组可以传 `none`；数据库是必选组。实际成员和默认值由指定模板 manifest 决定，以下为当前官方模板:
 
 | flag | 可选值 |
 |---|---|
@@ -146,6 +155,8 @@ buf generate            # 独立仓库
 # make api && make conf # monorepo:buf 必须在仓库根跑
 go build ./...
 ```
+
+`--no-resource` 的骨架若没有 `api/`，当前 resource add 需要先存在可识别的 API 目录；直接运行会报 `cannot locate api/`。这不是可重复成功的保证，待后续修复（见 TODO）。
 
 生成的 Goose migration 落在 `internal/data/migrations/000NN_<表名>.sql`，序号接着服务里已有的
 migration 往下排（`00001_carts.sql` → `00002_orders.sql`）。sqlc 按文件名排序读整个目录，

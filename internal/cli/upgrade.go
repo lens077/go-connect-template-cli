@@ -33,36 +33,16 @@ func newUpgradeCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "upgrade [dir]",
 		Short: "比对已生成的服务与模板新版",
-		Long: `把一个已经生成好的服务和模板的当前版本做比对。
-
-co new 是一次性的:生成完之后模板继续演进,已生成的服务不会跟着动,
-时间一长同一份基础设施代码就在各个服务里各自漂移。upgrade 用同样的身份
-和反推出来的 feature 重新生成一份干净的副本,再逐文件比对。
-
-默认只报告不写盘 —— 一个文件和模板不一样,可能是模板演进了,也可能是你
-故意改的,co 分辨不了。写回按风险分层:
-
-  --write            只写 added(模板新增、服务里没有的文件),不覆盖任何东西
-  --write-modified   连 modified 一起写;先用 --diff 看过再开
-  --only <path>      只写点名的文件,可重复;点名的 modified 视为已同意
-  blocked            模板带 +co:anchor 而服务里没有的 legacy 文件,永远不写:
-                     盖上去会抹掉接线且 go build 不报错。先手工补上锚点行再来
-
-写入要求 git 工作区干净(--allow-dirty 只跳过这项检查,不解锁任何一层),
-且全部成功或全部不写,不会留下半升级状态。
-
-比对范围是服务骨架与基础设施;业务资源(proto/biz/data/service)生成之后
-就归你了,不参与比对。+co:anchor 上方的接线(NewXxx, / mux.Handle(...))
-视为服务自己的内容,比对与写回都会原样保留。
-
-生成时传过 --service-name / --docker-registry / --docker-namespace / --consul-addr
-的,这里要再传一遍:产物里没有记录这些值,不传就按默认值渲染参考副本。`,
+		Long: `目标是已有服务目录（默认当前目录）；非交互。默认只读比对服务骨架和基础设施，--diff 展示差异；远端模板仍可能下载并写缓存。业务资源不参与，模板删除的文件也不自动删除。
+有 .co-origin.yaml 时以历史模板 commit 三方合并；旧服务用 --base-ref 指定近似 base，否则按锚点进行两方比较。origin 的渲染参数会被继承，显式 flag 优先。
+--write 仅新增；--write-modified 或 --only 路径允许相应的修改。冲突、blocked 及同包不安全改动不写入；--allow-dirty 只跳过 git 干净检查。
+写入可能推进 origin；未选中、冲突或有跳过时不会推进。重新比对确认是否有残余差异，而不是无条件覆盖。`,
 		Args: cobra.MaximumNArgs(1),
 		Example: `  co upgrade                          # 在服务目录里看差异
   co upgrade backend/services/cart    # 指定服务目录
   co upgrade --diff                   # 连具体改了哪几行一起看
-  co upgrade --write                  # 只写 added
-  co upgrade --write-modified         # 连 modified 一起写
+  co upgrade --write                  # 只写 added（先核对 diff）
+  co upgrade --write-modified         # 连 modified 一起写（有覆盖风险）
   co upgrade --only Makefile --only internal/server/server.go`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."

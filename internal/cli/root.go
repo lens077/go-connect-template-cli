@@ -54,12 +54,12 @@ func (t *templateFlags) fetch(ctx context.Context) (scaffold.Source, *manifest.M
 func newRootCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "co",
-		Short: "go-connect-template 的脚手架",
-		Long: `co 从 go-connect-template 生成 ConnectRPC 微服务骨架。
-
-模板本身是一份所有能力都打开、能直接编译运行的参考实现;co 按你的选择
-做减法(删文件、删标记行、删 go.mod 依赖),再生成一套资源代码。
-减法比改写可靠 —— 模板编译得过,裁剪后的结果就编译得过。`,
+		Short: "从 go-connect-template 生成和维护 ConnectRPC 微服务骨架",
+		Long: `先用 co <command> -help 查看必需参数、默认值和例子。
+生成前用 doctor 检查工具；生成与资源写入前优先预览，upgrade 默认只报告。帮助不读取模板、不联网、不生成文件。`,
+		Example: `  co new cart --module github.com/acme/cart --yes --dry-run
+  co upgrade . --diff
+  co proto add -help`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -72,6 +72,7 @@ func newRootCmd() *cobra.Command {
 		newDoctorCmd(),
 		newVersionCmd(),
 	)
+	cmd.SetHelpTemplate(commandHelpTemplate)
 	return cmd
 }
 
@@ -82,7 +83,9 @@ func Execute() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	err := newRootCmd().ExecuteContext(ctx)
+	cmd := newRootCmd()
+	cmd.SetArgs(normalizeHelpArgs(cmd, os.Args[1:]))
+	err := cmd.ExecuteContext(ctx)
 	if err == nil {
 		return 0
 	}
